@@ -19,15 +19,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao exportar a revisão.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $source
     $image = 'burger-house:release-' + $commit.Substring(0, 12)
-    docker build --quiet --tag $image $source
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao construir a imagem desta revisão.' }
+    docker build --no-cache-filter security-scan,security-gate --tag $image $source
+    if ($LASTEXITCODE -ne 0) { throw 'Publicação interrompida na construção ou verificação de segurança da imagem.' }
     docker run --rm --env-file $credentials $image php bin/migrate.php --check
     if ($LASTEXITCODE -ne 0) { throw 'Publicação interrompida na verificação do banco.' }
 
     $projectDir = New-Item -ItemType Directory -Path (Join-Path $source '.vercel')
     Copy-Item -LiteralPath $link -Destination $projectDir.FullName
     $run = [Guid]::NewGuid().ToString('N')
-    vercel deploy $source --prod --skip-domain --yes --cwd $repository --scope $project.orgId --meta "release=$commit" --meta "publishRun=$run" | Out-Null
+    vercel deploy $source --prod --skip-domain --force --yes --cwd $repository --scope $project.orgId --meta "release=$commit" --meta "publishRun=$run" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar o deploy de produção.' }
     $route = '/v7/deployments?teamId=' + $project.orgId + '&projectId=' + $project.projectId + '&target=production&meta-publishRun=' + $run
     $records = vercel api $route --method GET | ConvertFrom-Json

@@ -18,7 +18,7 @@ Aplicação PHP/MySQL para hamburgueria: cardápio responsivo, carrinho, checkou
 
 ## Executar com Docker
 
-Requisitos: Docker Engine com Compose. A imagem contém FrankenPHP, PHP 8.4, `pdo_mysql` e GD; o Compose fornece MySQL 8.4 com volume persistente.
+Use Docker Engine com Compose. A imagem contém FrankenPHP, PHP 8.4, `pdo_mysql` e GD. O servidor usa a conta `www-data` e escuta na porta interna 8080 por padrão. O Compose fornece MySQL 8.4 com volume persistente.
 
 ```powershell
 Copy-Item .env.example .env
@@ -119,7 +119,9 @@ Com a revisão aprovada em Git, o projeto vinculado pela CLI da Vercel e as perm
 .\bin\publish.ps1 -MigrationEnv 'C:\segredos\burger-house\migration.env'
 ```
 
-O arquivo privado deve apontar para o mesmo banco usado pela loja. O comando exporta o commit atual, executa `--check` com a credencial de implantação e prepara a versão na Vercel. O domínio recebe a versão após a resposta saudável de `/health.php` com a conta web. O push de `main` está configurado para publicação por esse fluxo.
+O arquivo privado deve apontar para o mesmo banco usado pela loja. O comando exporta o commit atual, atualiza a base de vulnerabilidades do Trivy e verifica os pacotes da imagem. Um alerta alto ou crítico com correção disponível, ou uma falha na verificação, interrompe a publicação. O comando também executa `--check` com a credencial de implantação. A Vercel reconstrói e verifica a imagem antes de preparar a versão. O domínio recebe a versão após a resposta saudável de `/health.php` com a conta web.
+
+O relatório completo acompanha a imagem em `/usr/local/share/burger-house/runtime-security.sarif`. No GitHub Actions, o artefato `runtime-security` fica disponível inclusive quando a política bloqueia a imagem. O Compose local usa o estágio de desenvolvimento `runtime`. Para verificar a imagem de produção localmente, execute `docker build --no-cache-filter security-scan,security-gate -t burger-house:verificada .`.
 
 ## Preparar a primeira loja
 
@@ -258,7 +260,7 @@ php tests/run.php
 
 Crie previamente banco **dedicado** terminado em `_test` ou iniciado por `bh_test_`; outro nome é recusado antes de alterações. A suíte aplica migrações, cria fixtures temporárias, restaura a loja e remove seus dados. Não use o banco da loja. Também aceita `DB_*` com `REQUIRE_DB_TESTS=1`. Conexão obrigatória que falha encerra o processo com erro.
 
-Integração cobre persistência, preço/endereço alterados, loja fechada/pausada, limites, links privados, login/perfis, sessões compartilhadas, relatórios e corridas reais de confirmação e status com dois processos PHP. O CI usa MySQL 8.4, TiDB 8.5.5, PHP 8.4 e Node 22, verifica sintaxe, valida imagem/Caddy, publica relatório de vulnerabilidades para triagem e executa as regressões de navegador.
+Integração cobre persistência, preço/endereço alterados, loja fechada/pausada, limites, links privados, login/perfis, sessões compartilhadas, relatórios e corridas reais de confirmação e status com dois processos PHP. O CI usa MySQL 8.4, TiDB 8.5.5, PHP 8.4 e Node 22, verifica sintaxe, aplica a política de vulnerabilidades da imagem, valida o Caddy com privilégios reduzidos e executa as regressões de navegador.
 
 Com o mesmo banco de teste local configurado, execute os testes reais de navegador:
 

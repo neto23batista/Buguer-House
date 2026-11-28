@@ -38,7 +38,9 @@ services:
       timeout: 3s
       retries: 30
   migrate:
-    build: .
+    build:
+      context: .
+      target: runtime
     environment: *app-environment
     command: ["php", "bin/migrate.php"]
     depends_on:
@@ -46,10 +48,12 @@ services:
         condition: service_healthy
     restart: "no"
   web:
-    build: .
+    build:
+      context: .
+      target: runtime
     environment: *app-environment
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully

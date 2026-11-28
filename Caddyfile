@@ -7,7 +7,7 @@
 	}
 }
 
-:{$PORT:80} {
+:{$PORT:8080} {
 	root * /app/public
 	encode zstd gzip
 	header {

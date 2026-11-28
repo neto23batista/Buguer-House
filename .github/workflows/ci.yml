@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,34 +24,31 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           extensions: pdo_mysql, gd
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Validate Docker Compose configuration
         run: docker compose --env-file .env.example config --quiet
-      - name: Build production runtime
-        run: docker build -t burger-house:ci .
-      - name: Report runtime vulnerability alerts
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: burger-house:ci
-          format: sarif
-          output: runtime-security.sarif
-          severity: HIGH,CRITICAL
-          exit-code: '0'
+      - name: Export runtime vulnerability report
+        run: docker build --no-cache-filter security-scan --target security-report --output "type=local,dest=$RUNNER_TEMP/burger-house-security" .
       - name: Preserve vulnerability report for triage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: runtime-security
-          path: runtime-security.sarif
-      - name: Validate web server configuration
-        run: docker run --rm burger-house:ci frankenphp validate --config /etc/caddy/Caddyfile
+          path: ${{ runner.temp }}/burger-house-security/runtime-security.sarif
+          if-no-files-found: error
+      - name: Build production runtime and enforce vulnerability policy
+        run: docker build -t burger-house:ci .
+      - name: Validate unprivileged web server
+        run: |
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges burger-house:ci \
+            sh -ec 'test "$(id -u)" != 0 && exec frankenphp validate --config /etc/caddy/Caddyfile'
       - name: Check PHP syntax
         run: find app public bin tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Check browser JavaScript syntax
@@ -73,7 +73,7 @@ jobs:
         run: npm run test:e2e
       - name: Preserve failed browser traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: browser-test-results
           path: test-results/
@@ -82,13 +82,13 @@ jobs:
   tidb:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           extensions: pdo_mysql, gd
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Start isolated TiDB
